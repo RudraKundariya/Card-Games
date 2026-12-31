@@ -1,0 +1,20 @@
+{
+  "name": "card-games",
+  "version": "0.1.0",
+  "description": "Card Games: play Kachu Ful (and more games later) with friends in online rooms",
+  "main": "server/server.js",
+  "scripts": {
+    "start": "node server/server.js",
+    "test": "node --test tests/engine.test.js tests/sim.test.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "ws": "^8.23.4"
+  },
+  "private": true,
+  "engines": {
+    "node": ">=18"
+  }
+}
