@@ -315,6 +315,7 @@ function setupError(msg) { if (screen === 'setup' && ui.err) ui.err.textContent 
 function buildLobby() {
   ui.chat = makeChat();
   ui.code = h('div', { class: 'v' });
+  ui.qr = h('div', { class: 'qr', role: 'img', 'aria-label': t('QR code to join this room') });
   ui.list = h('div', { class: 'plist' });
   ui.count = h('span', { class: 'muted' });
   ui.start = h('button', { class: 'btn gold', type: 'button', style: { width: '100%' }, text: t('Start game'), onclick: () => send({ type: 'start' }) });
@@ -325,13 +326,14 @@ function buildLobby() {
   const wa = h('a', { class: 'btn ghost', target: '_blank', rel: 'noopener', text: 'WhatsApp' });
   ui.wa = wa;
   ui.link = link;
-  app.replaceChildren(h('div', null, header(h('button', { class: 'btn ghost small', type: 'button', text: t('Leave room'), onclick: () => send({ type: 'leave' }) })),
+  app.replaceChildren(h('div', null, header(h('button', { class: 'btn ghost small', type: 'button', text: t('Leave'), onclick: () => send({ type: 'leave' }) })),
     h('main', { class: 'wrap' }, h('div', { class: 'lobby' },
       h('div', { class: 'stack' },
         h('span', { class: 'chip rv', style: { alignSelf: 'flex-start' }, text: 'Kachu Ful' }),
         h('h1', { class: 'rv' }, t('Waiting for'), ' ', h('em', { text: t('players') })),
         h('p', { class: 'muted rv', style: { margin: 0, fontSize: '18px', lineHeight: '1.5' }, text: t('Share this code with your friends. The host can start once at least 3 players have joined.') }),
-        h('div', { class: 'codecard rv' }, h('div', { class: 'k', text: t('Room code') }), ui.code),
+        h('div', { class: 'codecard rv' }, h('div', { class: 'k', text: t('Room code') }), ui.code,
+          h('div', { class: 'qrbox' }, ui.qr, h('div', { class: 'muted', style: { fontSize: '14px' }, text: t('Scan with a phone camera to join instantly') }))),
         h('div', { class: 'share rv' }, copyBtn, linkBtn, wa)),
       h('div', { class: 'stack' },
         h('div', { class: 'panel-g stack rv', style: { padding: 'clamp(16px,3vw,28px)' } },
@@ -339,8 +341,22 @@ function buildLobby() {
           ui.list, ui.start, ui.note),
         h('div', { class: 'panel-g rv', style: { padding: '18px', height: '380px' } }, ui.chat.el))))));
 }
+function drawQr(text) {
+  ui.qr.replaceChildren();
+  if (typeof qrcode !== 'function') return;
+  try {
+    const q = qrcode(0, 'M');
+    q.addData(text); q.make();
+    const doc = new DOMParser().parseFromString(q.createSvgTag({ cellSize: 4, margin: 0, scalable: true }), 'image/svg+xml');
+    const node = document.importNode(doc.documentElement, true);
+    node.setAttribute('aria-hidden', 'true');
+    ui.qr.appendChild(node);
+  } catch (e) { /* QR is optional */ }
+}
 function updateLobby() {
   ui.code.textContent = S.code;
+  const joinUrl = ui.link();
+  if (ui.qrFor !== joinUrl) { ui.qrFor = joinUrl; drawQr(joinUrl); }
   ui.wa.href = 'https://wa.me/?text=' + encodeURIComponent(t('Join my Kachu Ful game!') + ' ' + t('Room code') + ': ' + S.code + '\n' + ui.link());
   const rows = S.players.map((p, i) => h('div', { class: 'prow' + (p.connected ? '' : ' off') }, avatar(p.avatar), h('span', { class: 'nm', text: p.name + (i === S.me ? ' (' + t('You') + ')' : '') }), h('span', { class: 'tg', text: i === S.host ? t('Host') : (p.connected ? t('Joined') : t('Offline')) })));
   for (let i = S.players.length; i < Math.max(4, S.players.length + 1) && i < S.maxPlayers; i++) rows.push(h('div', { class: 'prow empty' }, h('span', { class: 'ph' }), h('span', { text: t('Waiting for a player...') })));

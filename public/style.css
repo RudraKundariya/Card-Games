@@ -279,3 +279,10 @@ body[data-screen=table] #bg{opacity:.4}
   .statusline{bottom:1%}.statusline .pill{font-size:12px;padding:3px 10px}
   .me-line{min-height:38px}.me-line .btn{min-height:38px}
 }
+
+.qrbox{display:flex;flex-direction:column;align-items:center;gap:8px;margin-top:14px}
+.qr{width:min(200px,52vw);aspect-ratio:1;padding:12px;border-radius:14px;background:#fff;box-shadow:0 8px 24px rgba(0,0,0,.4)}
+.qr svg{width:100%;height:100%;display:block}
+
+.logo{white-space:nowrap}.btn{white-space:nowrap}
+@media (max-width:480px){.topbar{padding-left:14px;padding-right:14px}.logo{font-size:22px;gap:8px}.logo i{width:30px;height:30px;border-radius:8px}.logo svg{width:17px;height:17px}.lang button{min-width:36px;padding:0 9px}}
