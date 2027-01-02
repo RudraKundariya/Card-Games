@@ -294,6 +294,36 @@ function makeChat() {
   };
 }
 
+/* ================= HOW TO PLAY ================= */
+// A game without `sections` shows "Rules coming soon". Add its sections here when the rules are decided.
+const RULES = {
+  'Kachu Ful': [
+    ['Players and cards', ['3 to 6 players, one 52-card deck.', 'Ace is high: A, K, Q, J, 10 ... 2.', 'Cards that are not dealt stay unused.']],
+    ['Rounds', ['16 rounds. Cards for each player: 1, 2, 3, 4, 5, 6, 7, 8, then 8, 7, 6, 5, 4, 3, 2, 1.', 'The trump colour goes Spade, Diamond, Club, Heart, and then repeats. In round 9 it is Spade again.']],
+    ['Predict your hath', ['Look at your cards and say how many hath you will win.', 'The last player to predict cannot make the total of all predictions equal the number of cards in that round.', 'The host starts round 1. The start moves one seat each round.']],
+    ['Playing a hath', ['You must play the suit that was led if you have it.', 'If you do not have it, you may play any card.', 'The highest trump wins. If no trump is played, the highest card of the led suit wins.', 'The winner of a hath leads the next one.']],
+    ['Scoring', ['Win exactly your prediction: prediction x 11 + 10 points.', 'So 0 = 10, 1 = 21, 2 = 32, 3 = 43, and so on.', 'Win more or fewer: 0 points for that round.', 'Highest total after 16 rounds wins. Equal top totals are a tie.']]
+  ]
+};
+function showRules(game) {
+  const sections = RULES[game];
+  const dlg = h('dialog', { class: 'rules', 'aria-label': game + ': ' + t('How to play') });
+  const close = () => { dlg.close(); dlg.remove(); };
+  dlg.appendChild(h('div', { class: 'rules-in' },
+    h('div', { class: 'rules-head' }, h('h2', { text: game }), h('button', { class: 'iconbtn', type: 'button', text: t('Close'), onclick: close })),
+    h('div', { class: 'rules-body' }, sections
+      ? sections.map((sec) => h('section', null, h('h3', { text: t(sec[0]) }), h('ul', null, sec[1].map((line) => h('li', { text: t(line) })))))
+      : h('p', { class: 'muted', text: t('Rules coming soon.') }))));
+  dlg.addEventListener('click', (e) => { if (e.target === dlg) close(); }); // tap outside
+  dlg.addEventListener('close', () => dlg.remove());
+  app.appendChild(dlg);
+  dlg.showModal();
+}
+function howTo(card, game) {
+  return h('div', { class: 'gamecol' }, card,
+    h('button', { class: 'btn ghost small', type: 'button', text: t('How to play'), 'aria-label': t('How to play') + ' ' + game, onclick: () => showRules(game) }));
+}
+
 /* ================= HOME ================= */
 function buildHome() {
   const fan = h('div', { class: 'fan', 'aria-hidden': 'true' }, h('div', { class: 'glow' }));
@@ -302,9 +332,9 @@ function buildHome() {
     fan.appendChild(h('div', { class: 'fanc', style: { transform: 'rotate(' + c[1] + 'deg)', animationDelay: (i * 90) + 'ms' } }, h('div', { class: 'bob', style: { animationDelay: (i * 400) + 'ms' } }, card)));
   });
   const games = h('div', { class: 'games rv', style: { animationDelay: '300ms' } },
-    h('div', { class: 'game on' }, h('span', { class: 'num', text: '01' }), h('h3', { text: 'Kachu Ful' }), h('span', { class: 'muted', text: t('Predict your hath, then win exactly that many.') }), h('span', { class: 'tag', text: t('Play now') })),
-    h('div', { class: 'game soon' }, h('span', { class: 'num', text: '02' }), h('h3', { text: 'Kali ni Tidi' }), h('span', { class: 'muted', text: t('Coming soon') }), h('span', { class: 'tag', text: t('Soon') })),
-    h('div', { class: 'game soon' }, h('span', { class: 'num', text: '03' }), h('h3', { text: 'Napoleon' }), h('span', { class: 'muted', text: t('Coming soon') }), h('span', { class: 'tag', text: t('Soon') })));
+    howTo(h('div', { class: 'game on' }, h('span', { class: 'num', text: '01' }), h('h3', { text: 'Kachu Ful' }), h('span', { class: 'muted', text: t('Predict your hath, then win exactly that many.') }), h('span', { class: 'tag', text: t('Play now') })), 'Kachu Ful'),
+    howTo(h('div', { class: 'game soon' }, h('span', { class: 'num', text: '02' }), h('h3', { text: 'Kali ni Tidi' }), h('span', { class: 'muted', text: t('Coming soon') }), h('span', { class: 'tag', text: t('Soon') })), 'Kali ni Tidi'),
+    howTo(h('div', { class: 'game soon' }, h('span', { class: 'num', text: '03' }), h('h3', { text: 'Napoleon' }), h('span', { class: 'muted', text: t('Coming soon') }), h('span', { class: 'tag', text: t('Soon') })), 'Napoleon'));
   app.replaceChildren(h('div', null, header(),
     h('main', { class: 'wrap' },
       h('div', { class: 'hero' },
