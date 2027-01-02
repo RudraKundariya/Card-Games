@@ -1,4 +1,5 @@
 'use strict';
+process.env.TRICK_HOLD_MS = '20'; // keep full games quick; the real pause is 4 seconds
 const test = require('node:test');
 const assert = require('node:assert');
 const WebSocket = require('ws');
@@ -59,6 +60,8 @@ async function playGame(n) {
       let v; do { v = Math.floor(Math.random() * (st.cardsThisRound + 1)); } while (v === st.forbidden);
       c.send({ type: 'bid', value: v });
       await until(() => cs[0].state.phase !== 'bidding' || cs[0].state.turn !== t);
+    } else if (s0.phase === 'playing' && s0.holding) {
+      await sleep(5);
     } else if (s0.phase === 'playing') {
       const t = s0.turn; const c = cs[t]; const st = c.state;
       assert.ok(st.legal.length > 0);
@@ -98,6 +101,25 @@ async function playGame(n) {
 }
 
 for (const n of [3, 4, 5, 6]) test('full 16-round game with ' + n + ' players', { timeout: 120000 }, () => playGame(n));
+
+test('all cards stay on the table before the hand is decided', () => {
+  const { Room } = require('../server/rooms');
+  const room = new Room('HOLD01');
+  ['A', 'B', 'C'].forEach((n) => room.addPlayer(n, 0));
+  room.start(0);
+  while (room.phase === 'bidding') room.bid(room.turn, room.forbiddenForTurn() === 0 ? 1 : 0);
+  for (let i = 0; i < 3; i++) room.play(room.turn, room.legalFor(room.turn)[0]);
+  const v = room.viewFor(0);
+  assert.strictEqual(v.phase, 'playing'); // round 1 has one card: scoreboard must wait too
+  assert.strictEqual(v.holding, true);
+  assert.strictEqual(v.trick.length, 3);
+  assert.strictEqual(v.trickWinner, null);
+  assert.deepStrictEqual(v.legal, []);
+  assert.throws(() => room.play(0, '14S'), /not your turn/);
+  assert.strictEqual(room.finishTrick(), true);
+  assert.strictEqual(room.phase, 'roundEnd');
+  assert.strictEqual(room.finishTrick(), false);
+});
 
 test('lobby rules, reconnect and chat', async () => {
   const a = client('a'), b = client('b'), c = client('c'), d = client('d');

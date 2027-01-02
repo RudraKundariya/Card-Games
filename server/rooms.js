@@ -33,6 +33,7 @@ class Room {
     this.trick = []; // [{seat, card}]
     this.trickDone = false;
     this.trickWinner = null;
+    this.holding = false; // true while the last card of a hand stays on show
     this.won = [];
     this.totals = this.players.map(() => 0);
     this.history = [];
@@ -99,6 +100,7 @@ class Room {
     this.trick = [];
     this.trickDone = false;
     this.trickWinner = null;
+    this.holding = false;
     this.won = new Array(this.n).fill(0);
     this.acks = new Set();
     this.phase = 'bidding';
@@ -151,14 +153,25 @@ class Room {
     if (this.trick.length < this.n) {
       this.turn = (seat + 1) % this.n;
     } else {
-      const w = this.trick[E.trickWinner(this.trick, this.trump())].seat;
-      this.won[w]++;
-      this.trickDone = true;
-      this.trickWinner = w;
-      this.turn = w;
-      if (this.hands.every((h) => h.length === 0)) this.endRound();
+      // Everyone has played. Nobody may act until finishTrick() is called.
+      this.holding = true;
+      this.turn = -1;
     }
     this.touch();
+  }
+
+  // Decide who won the hand on the table. The server calls this after a short pause.
+  finishTrick() {
+    if (this.phase !== 'playing' || !this.holding) return false;
+    this.holding = false;
+    const w = this.trick[E.trickWinner(this.trick, this.trump())].seat;
+    this.won[w]++;
+    this.trickDone = true;
+    this.trickWinner = w;
+    this.turn = w;
+    if (this.hands.every((h) => h.length === 0)) this.endRound();
+    this.touch();
+    return true;
   }
 
   endRound() {
@@ -241,6 +254,7 @@ class Room {
       legal: this.legalFor(seat),
       trick: this.trick.map((t) => ({ seat: t.seat, card: t.card })),
       trickDone: this.trickDone,
+      holding: this.holding,
       trickWinner: this.trickWinner,
       history: this.history,
       winners: this.winners(),

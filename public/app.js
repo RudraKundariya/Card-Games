@@ -82,6 +82,65 @@ function cardEl(code, extra) {
 }
 const cardLabel = (c) => (RANK_LABEL[rankOf(c)] || rankOf(c)) + ' of ' + SUIT_NAME[suitOf(c)];
 
+/* ---- in-match card faces (follow the reference deck) ---- */
+// Card is drawn on a 100 x 140 grid. Rank glyphs are line drawings on a 20 x 30 box.
+const GLYPH = {
+  2: 'M3 8C3 0 17 0 17 8c0 6-9 10-14 20h15',
+  3: 'M3 6C6 0 17 1 17 8c0 4-4 6-8 6 5 0 9 3 9 8 0 8-12 9-16 3',
+  4: 'M14 29V2L2 21h17',
+  5: 'M16 2H5L4 14c4-4 14-3 14 6 0 10-12 11-15 5',
+  6: 'M15 3C7 5 3 13 3 20c0 12 15 11 15 1 0-9-11-10-15-2',
+  7: 'M2 2h16L7 29',
+  8: 'M10 14C1 12 2 2 10 2s9 10 0 12C0 16 1 28 10 28s10-12 0-14z',
+  9: 'M5 28c8-2 12-10 12-17C17-1 2 0 2 10c0 9 11 10 15 2',
+  10: 'M1 2v26M13 2c-7 0-7 26 0 26s7-26 0-26z',
+  11: 'M9 2h9M14 2v19c0 10-12 9-12 2',
+  12: 'M10 2C0 2 0 26 10 26S20 2 10 2zM11 20l7 9',
+  13: 'M3 2v26M17 2L3 17M8 12l10 16',
+  14: 'M2 28L10 2l8 26M5 19h10'
+};
+const X1 = 31, X2 = 69, XM = 50;
+const PIPS = {
+  2: [[XM, 28], [XM, 112]],
+  3: [[XM, 28], [XM, 70], [XM, 112]],
+  4: [[X1, 28], [X2, 28], [X1, 112], [X2, 112]],
+  5: [[X1, 28], [X2, 28], [XM, 70], [X1, 112], [X2, 112]],
+  6: [[X1, 28], [X2, 28], [X1, 70], [X2, 70], [X1, 112], [X2, 112]],
+  7: [[X1, 28], [X2, 28], [XM, 49], [X1, 70], [X2, 70], [X1, 112], [X2, 112]],
+  8: [[X1, 28], [X2, 28], [XM, 49], [X1, 70], [X2, 70], [XM, 91], [X1, 112], [X2, 112]],
+  9: [[X1, 28], [X2, 28], [X1, 56], [X2, 56], [XM, 70], [X1, 84], [X2, 84], [X1, 112], [X2, 112]],
+  10: [[X1, 28], [X2, 28], [XM, 42], [X1, 56], [X2, 56], [X1, 84], [X2, 84], [XM, 98], [X1, 112], [X2, 112]]
+};
+function node(tag, attrs, ...kids) {
+  const e = document.createElementNS(SVGNS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  kids.forEach((c) => e.appendChild(c));
+  return e;
+}
+function pip(s, x, y, size) {
+  const k = size / 20; // suit paths are about 20 units tall on their 24 x 24 box
+  const turn = y > 72 ? 'rotate(180 ' + x + ' ' + y + ') ' : '';
+  return node('path', { d: SUIT[s], transform: turn + 'translate(' + (x - 12 * k) + ' ' + (y - 12 * k) + ') scale(' + k + ')' });
+}
+const courtSrc = (r, s) => 'cards/' + RANK_LABEL[r] + s + '.webp';
+function faceEl(code, extra) {
+  const r = rankOf(code), s = suitOf(code);
+  const art = node('svg', { viewBox: '0 0 100 140', 'aria-hidden': 'true', class: 'face' });
+  const corner = () => node('g', {},
+    node('path', { d: GLYPH[r], class: 'rk', transform: 'translate(3.5 5) scale(.62)' }),
+    pip(s, 9.7, 32, 11));
+  const br = corner(); br.setAttribute('transform', 'rotate(180 50 70)');
+  if (r >= 11 && r <= 13) art.appendChild(node('image', { href: courtSrc(r, s), x: 17, y: 10, width: 66, height: 120, preserveAspectRatio: 'none' }));
+  else if (r === 14) art.appendChild(pip(s, XM, 70, s === 'S' ? 42 : 24));
+  else PIPS[r].forEach((p) => art.appendChild(pip(s, p[0], p[1], 22)));
+  art.appendChild(corner()); art.appendChild(br);
+  return h('div', { class: 'card std ' + (isRed(s) ? 'red' : 'blk') + (extra ? ' ' + extra : ''), 'data-c': code, role: 'img', 'aria-label': cardLabel(code) }, art);
+}
+const keptArt = []; // load picture cards early so they do not flash in during a hand
+function preloadCourts() {
+  ['S', 'H', 'D', 'C'].forEach((s) => [11, 12, 13].forEach((r) => { const i = new Image(); i.src = courtSrc(r, s); keptArt.push(i); }));
+}
+
 /* ================= background ================= */
 function buildBg() {
   const bg = document.getElementById('bg');
@@ -371,15 +430,16 @@ function updateLobby() {
 
 /* ================= TABLE ================= */
 let prevRound = -2, prevTrickKeys = '', selCard = null, dealFlag = false;
-function trumpPill() {
-  const sv = svg(SUIT[S.trump], '');
-  sv.style.color = isRed(S.trump) ? '#E0525C' : '#F4EEDF';
-  return h('span', { class: 'pill', 'aria-label': t('Trump') + ': ' + SUIT_NAME[S.trump] }, t('Trump'), sv, h('span', { class: 'only-wide', text: SUIT_NAME[S.trump] }));
+function trumpBadge(fresh) {
+  return h('div', { class: 'trumpbadge ' + (isRed(S.trump) ? 'red' : 'blk') + (fresh ? ' fresh' : ''), role: 'img', 'aria-label': t('Trump') + ': ' + SUIT_NAME[S.trump] },
+    h('span', { class: 'disc' }, svg(SUIT[S.trump])),
+    h('span', { class: 'lbl', 'aria-hidden': 'true' }, h('small', { text: t('Trump') }), h('b', { text: SUIT_NAME[S.trump] })));
 }
 function buildTable() {
   ui.chat = makeChat();
   prevRound = -2; prevTrickKeys = ''; selCard = null;
   ui.title = h('div', { class: 'ttl' });
+  ui.wm = null;
   ui.trump = h('div', null);
   ui.scoreBtn = h('button', { class: 'iconbtn only-small', type: 'button', 'aria-label': t('Scores'), onclick: () => openSide('scores') }, strokeIcon(ICON_LIST), h('span', { text: t('Scores') }));
   ui.badge = h('span', { class: 'badge', hidden: true });
@@ -387,7 +447,7 @@ function buildTable() {
   ui.leave = h('button', { class: 'iconbtn', type: 'button', 'aria-label': t('Leave table'), onclick: () => { if (confirm(t('Leave the table? You can come back with the same room code and your name.'))) send({ type: 'leave' }); } }, strokeIcon(ICON_BACK), h('span', { class: 'txt', text: t('Leave') }));
   ui.dyn = h('div', { style: { position: 'absolute', inset: 0 } });
   ui.arena = h('div', { class: 'arena' },
-    h('div', { class: 'rail' }, h('div', { class: 'leather' }, h('div', { class: 'felt' }, svg(SUIT.S, 'wm')))),
+    h('div', { class: 'rail' }, h('div', { class: 'leather' }, h('div', { class: 'felt' }, ui.wm = h('div', { class: 'wm' })))),
     ui.dyn);
   ui.hand = h('div', { class: 'hand' });
   ui.me = h('div', { class: 'me-line' });
@@ -415,7 +475,7 @@ function closeSide() { ui.side.classList.remove('open'); ui.backdrop.classList.r
 function seatPos(k, n) {
   const small = window.innerWidth < 640;
   const short = window.innerHeight < 560;
-  const rx = short ? 41 : small ? 35 : 38, ry = short ? 31 : 36;
+  const rx = short ? 41 : 38, ry = short ? 40 : !small ? 36 : window.innerHeight < 720 ? 38 : 43;
   const a = (90 + (k * 360) / n) * Math.PI / 180;
   return { x: 50 + rx * Math.cos(a), y: 50 + ry * Math.sin(a), dx: Math.cos(a), dy: Math.sin(a) };
 }
@@ -428,7 +488,11 @@ function updateTable() {
   prevRound = S.round;
   const me = S.players[S.me];
   ui.title.replaceChildren('Kachu Ful', h('br'), h('small', { text: t('Round') + ' ' + (S.round + 1) + ' ' + t('of') + ' ' + S.totalRounds }));
-  ui.trump.replaceChildren(trumpPill());
+  if (newRound) { // rebuild only once a round so the highlight animation plays once
+    ui.trump.replaceChildren(trumpBadge(true));
+    ui.wm.replaceChildren(svg(SUIT[S.trump]), h('span', { text: t('Trump') }));
+    ui.wm.className = 'wm ' + (isRed(S.trump) ? 'red' : 'blk') + ' fresh';
+  }
   drawSeats();
   drawMe();
   drawHand();
@@ -445,6 +509,7 @@ function statusText() {
   const n = S.players.length;
   if (S.phase === 'bidding') return S.turn === S.me ? t('Your turn to predict') : t('Waiting for') + ' ' + S.players[S.turn].name + ' ' + t('to predict');
   if (S.phase === 'playing') {
+    if (S.holding) return S.players[S.trick[S.trick.length - 1].seat].name + ' ' + t('played the last card');
     if (S.turn === S.me) return S.trick.length === 0 || S.trickDone ? t('Your turn: lead a card') : t('Your turn: pick a card');
     return t('Waiting for') + ' ' + S.players[S.turn].name;
   }
@@ -468,11 +533,12 @@ function drawSeats() {
   }
   // played cards
   const keys = [];
-  S.trick.forEach((tp) => {
+  S.trick.forEach((tp, idx) => {
     const k = (tp.seat - me + n) % n, pos = seatPos(k, n);
-    const isNew = prevTrickKeys.indexOf(tp.card) < 0;
+    const isNew = !prevTrickKeys.split(',').includes(tp.card);
     keys.push(tp.card);
-    const card = cardEl(tp.card, (isNew ? 'pop ' : '') + (S.trickDone && S.trickWinner === tp.seat ? 'winner' : ''));
+    const isLast = S.holding && idx === S.trick.length - 1;
+    const card = faceEl(tp.card, (isNew ? 'pop ' : '') + (isLast ? 'last ' : '') + (S.trickDone && S.trickWinner === tp.seat ? 'winner' : ''));
     const rot = ((hash(tp.card) % 11) - 5) * 2;
     nodes.push(h('div', { class: 'pc', vars: { '--dx': pos.dx.toFixed(3), '--dy': pos.dy.toFixed(3), '--rot': rot + 'deg' } }, card));
   });
@@ -496,7 +562,8 @@ function bidModal() {
   }
   return h('div', { class: 'modal', role: 'dialog', 'aria-label': t('Predict your hath') },
     h('h2', null, t('How many'), ' ', h('em', { text: t('hath') }), ' ', t('will you win?')),
-    h('span', { class: 'muted', style: { fontSize: '14px' }, text: t('Round') + ' ' + (S.round + 1) + ' · ' + n + ' ' + (n === 1 ? t('card') : t('cards')) + ' · ' + t('Trump') + ' ' + SUIT_NAME[S.trump] }),
+    h('span', { class: 'muted', style: { fontSize: '14px' }, text: t('Round') + ' ' + (S.round + 1) + ' · ' + n + ' ' + (n === 1 ? t('card') : t('cards')) }),
+    trumpBadge(false),
     others.length ? h('span', { class: 'muted', style: { fontSize: '14px' }, text: t('Predicted so far') + ': ' + others.map((x) => x.p.name + ' ' + x.p.bid).join(', ') }) : null,
     h('div', { class: 'bids' }, btns),
     S.forbidden !== null ? h('span', { style: { color: 'var(--gold2)', fontSize: '14px' }, text: S.forbidden + ' ' + t('is not allowed: all predictions together cannot equal') + ' ' + n + '.' }) : null);
@@ -539,7 +606,7 @@ function drawHand() {
   ui.hand.classList.toggle('mine', myTurnPlay);
   const cards = S.hand.map((c, i) => {
     const legal = !myTurnPlay || S.legal.includes(c);
-    const el = cardEl(c, (dealFlag ? 'deal ' : '') + (legal ? '' : 'dim ') + (selCard === c ? 'sel' : ''));
+    const el = faceEl(c, (dealFlag ? 'deal ' : '') + (legal ? '' : 'dim ') + (selCard === c ? 'sel' : ''));
     if (dealFlag) el.style.animationDelay = (i * 60) + 'ms';
     el.tabIndex = myTurnPlay && legal ? 0 : -1;
     const pick = () => {
@@ -619,6 +686,7 @@ function updateResults() {
 
 /* ================= boot ================= */
 buildBg();
+preloadCourts();
 go('boot');
 connect();
 setTimeout(() => { if (screen === 'boot') go('home'); }, 2500);

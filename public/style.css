@@ -51,6 +51,14 @@ h1,h2,h3{font-family:var(--hfont);font-weight:600;margin:0}
 .card.deal{animation:deal .45s cubic-bezier(.2,.8,.2,1) backwards}
 @keyframes deal{from{transform:translateY(-120px) rotate(-8deg);opacity:0}to{transform:none;opacity:1}}
 
+/* in-match faces */
+.card.std{background:#FBFBF9;border:1px solid #D8D8D2;border-radius:calc(var(--cw,64px)*0.07);color:#141414}
+.card.std.red{color:#C8102E}
+.card.std::before{display:none}
+.card .face{display:block;width:100%;height:100%;fill:currentColor}
+.card .face .rk{fill:none;stroke:currentColor;stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round}
+.card.last{box-shadow:0 0 0 3px #fff,0 0 22px rgba(255,255,255,.75)}
+
 /* ---------- shared UI ---------- */
 .rv{animation:rv .6s ease both}
 @keyframes rv{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
@@ -166,7 +174,27 @@ h1,h2,h3{font-family:var(--hfont);font-weight:600;margin:0}
 .rail{position:absolute;inset:0;border-radius:50%;padding:14px;background:linear-gradient(180deg,#F2D9A0,#C99A4B 45%,#8A6A2E);box-shadow:0 30px 70px rgba(0,0,0,.6),0 0 90px rgba(217,178,106,.2)}
 .leather{width:100%;height:100%;border-radius:50%;padding:10px;background:#1A130A;box-shadow:inset 0 0 0 1px rgba(242,217,160,.3)}
 .felt{position:relative;width:100%;height:100%;border-radius:50%;overflow:hidden;background:radial-gradient(ellipse at 50% 40%,#12684B,#0B4A36 60%,#07301F);box-shadow:inset 0 0 0 2px rgba(217,178,106,.35),inset 0 0 90px rgba(0,0,0,.55)}
-.felt svg.wm{position:absolute;left:50%;top:50%;width:38%;max-width:240px;transform:translate(-50%,-50%);color:rgba(217,178,106,.07);fill:currentColor}
+.felt .wm{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:2px;pointer-events:none}
+.felt .wm svg{width:clamp(110px,38cqmin,260px);height:clamp(110px,38cqmin,260px);fill:currentColor;stroke-width:.5;stroke-linejoin:round}
+.felt .wm span{font-size:14px;font-weight:700;letter-spacing:.45em;padding-left:.45em;text-transform:uppercase;color:var(--gold3)}
+.felt .wm.red{color:#E8313F;filter:drop-shadow(0 0 22px rgba(255,90,100,.75))}
+.felt .wm.red svg{stroke:#FFD9DC}
+.felt .wm.blk{color:#07090D;filter:drop-shadow(0 0 22px rgba(255,236,180,.85))}
+.felt .wm.blk svg{stroke:var(--gold3)}
+.felt .wm.fresh{animation:trumpin 1.6s ease-out}
+@keyframes trumpin{0%{opacity:0;transform:translate(-50%,-50%) scale(1.9)}45%{opacity:1;transform:translate(-50%,-50%) scale(1.2)}100%{transform:translate(-50%,-50%) scale(1)}}
+.trumpbadge{flex:none;display:flex;align-items:center;gap:8px;padding:4px 14px 4px 4px;border-radius:999px;border:2px solid var(--gold3);background:rgba(7,11,20,.92);box-shadow:0 0 18px rgba(242,217,160,.75);animation:trumpglow 1.8s ease-in-out infinite}
+.trumpbadge.red{border-color:#FF6B74;box-shadow:0 0 18px rgba(255,80,92,.8)}
+.trumpbadge .disc{width:40px;height:40px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;color:#0B0B0F}
+.trumpbadge.red .disc{color:#C8102E}
+.trumpbadge .disc svg{width:30px;height:30px;fill:currentColor}
+.trumpbadge .lbl{display:flex;flex-direction:column;line-height:1.1;text-align:left}
+.trumpbadge .lbl small{font-size:10px;font-weight:700;letter-spacing:.18em;text-transform:uppercase;color:var(--gold2)}
+.trumpbadge .lbl b{font-size:16px;color:#fff}
+.trumpbadge.fresh{animation:trumpzoom 1.2s ease-out,trumpglow 1.8s ease-in-out 1.2s infinite}
+@keyframes trumpzoom{0%{transform:scale(1.7)}100%{transform:none}}
+@keyframes trumpglow{50%{filter:brightness(1.35)}}
+@media (prefers-reduced-motion:reduce){.trumpbadge,.trumpbadge.fresh,.felt .wm.fresh{animation:none}}
 .seat{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:4px;width:clamp(78px,14cqw,150px);text-align:center;z-index:3}
 .seat .avatar{width:clamp(38px,5.5cqw,56px);height:clamp(38px,5.5cqw,56px)}
 .seat .nm{max-width:100%;padding:3px 10px;border-radius:999px;background:rgba(7,11,20,.75);border:1px solid rgba(217,178,106,.35);font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -286,3 +314,26 @@ body[data-screen=table] #bg{opacity:.4}
 
 .logo{white-space:nowrap}.btn{white-space:nowrap}
 @media (max-width:480px){.topbar{padding-left:14px;padding-right:14px}.logo{font-size:22px;gap:8px}.logo i{width:30px;height:30px;border-radius:8px}.logo svg{width:17px;height:17px}.lang button{min-width:36px;padding:0 9px}}
+
+/* larger played cards on phones (upright and sideways) */
+@media (max-width:640px){
+  .arena{--pcw:clamp(48px,min(17cqw,11.5cqh),70px)}
+  .pc{transform:translate(-50%,-50%) translate(calc(var(--dx)*var(--pcw)*1.08),calc(var(--dy)*var(--pcw)*1.3)) rotate(var(--rot,0deg))}
+  .trumpbadge{padding:3px 8px 3px 3px;gap:5px}
+  .trumpbadge .disc{width:34px;height:34px}.trumpbadge .disc svg{width:26px;height:26px}
+  .trumpbadge .lbl b{font-size:13px}.trumpbadge .lbl small{font-size:9px;letter-spacing:.1em}
+  .gbar{gap:6px}
+  .felt .wm span{display:none}
+}
+@media (max-height:560px) and (orientation:landscape){
+  .arena{--pcw:clamp(40px,19cqh,60px)}
+  .seat{flex-direction:row;justify-content:center;width:auto;gap:6px}
+  .seat .nm{max-width:90px}
+  .handbar{flex-direction:row;align-items:flex-end;gap:10px}
+  .me-line{flex:none;width:210px;gap:6px;align-content:flex-end;padding-bottom:6px}
+  .me-line .grow{display:none}
+  .hand{flex:1;min-width:0}
+  .felt .wm span{display:none}
+  .pc{transform:translate(-50%,-50%) translate(calc(var(--dx)*var(--pcw)*2.2),calc(var(--dy)*var(--pcw)*1.2)) rotate(var(--rot,0deg))}
+  .trumpbadge .disc{width:30px;height:30px}.trumpbadge .disc svg{width:22px;height:22px}
+}

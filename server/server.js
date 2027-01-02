@@ -7,9 +7,11 @@ const { RoomManager, GameError } = require('./rooms');
 
 const PORT = parseInt(process.env.PORT, 10) || 3000;
 const PUBLIC = path.join(__dirname, '..', 'public');
+// How long all cards stay on the table before the winner of the hand is shown.
+const TRICK_HOLD_MS = parseInt(process.env.TRICK_HOLD_MS, 10) || 4000;
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'application/javascript; charset=utf-8',
-  '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json', '.webmanifest': 'application/manifest+json'
+  '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.ico': 'image/x-icon', '.json': 'application/json', '.webmanifest': 'application/manifest+json'
 };
 
 const manager = new RoomManager();
@@ -99,7 +101,10 @@ wss.on('connection', (ws) => {
           if (seat < 0) { err('You are not in this room.'); break; }
           if (m.type === 'start') room.start(seat);
           else if (m.type === 'bid') room.bid(seat, m.value);
-          else if (m.type === 'play') room.play(seat, m.card);
+          else if (m.type === 'play') {
+            room.play(seat, m.card);
+            if (room.holding) setTimeout(() => { if (room.finishTrick()) broadcast(room); }, TRICK_HOLD_MS);
+          }
           else if (m.type === 'ack') room.ack(seat);
           else if (m.type === 'lobby') room.backToLobby(seat);
           else if (m.type === 'chat') {
