@@ -89,6 +89,7 @@ class NapoleonRoom extends Room {
     if (this.isOut(to)) fail('That player is out of the game.');
     if (!RANKS.includes(rank)) fail('Choose a number.');
     const part = this.phase;
+    if (part === 'collect' && !this.canAsk(to)) fail('That player has no single cards, only full sets.');
     let moved = [];
     if (part === 'collect') {
       const mine = countRank(this.hands[seat], rank);
@@ -114,9 +115,9 @@ class NapoleonRoom extends Room {
         if (this.done.size === RANKS.length) this.startSets();
         else if (!this.canAsk(seat)) this.turn = this.nextAsker(seat);
       } else this.checkWinner();
-    } else if (this.canAsk(to)) {
+    } else {
       this.turn = to;
-    } // else the asked player has nothing to ask for, so the asker chooses again
+    }
     this.touch();
   }
 
@@ -161,7 +162,9 @@ class NapoleonRoom extends Room {
         avatar: p.avatar,
         connected: p.connected,
         out: inGame ? this.hands[i].length === 0 : false,
-        cards: this.phase === 'collect' ? this.hands[i].length : null // hidden in the final part
+        cards: this.phase === 'collect' ? this.hands[i].length : null, // hidden in the final part
+        // Part 1: only players who still have single cards can be asked.
+        askable: inGame && this.canAsk(i)
       })),
       turn: this.turn,
       hand: inGame && !hidden ? this.hands[seat] : [],

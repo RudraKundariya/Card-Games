@@ -409,3 +409,13 @@ body[data-screen=nap] #bg{opacity:.3}
 }
 @media (max-height:560px) and (orientation:landscape){.nplayers{grid-template-columns:repeat(3,minmax(0,1fr))}.nhand,.group .card{--cw:46px}.nfelt .nbanner{flex:1}}
 @media (min-height:701px) and (max-width:699px){.nhand,.group .card{--cw:52px}}
+
+.nap-screen{position:relative}
+.given{position:absolute;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;pointer-events:none}
+.given-box{display:flex;flex-direction:column;align-items:center;gap:10px;padding:16px 22px;border-radius:22px;background:rgba(7,11,20,.94);border:2px solid var(--gold3);box-shadow:0 0 40px rgba(242,217,160,.6);animation:given 3s ease both}
+.given-box b{font-size:18px;color:var(--gold3)}
+.given-cards{display:flex;gap:8px;--cw:clamp(110px,34vmin,170px)}
+.given-cards.four{--cw:clamp(66px,19vmin,120px);gap:6px}
+.given-cards .card{--cw:inherit}
+@keyframes given{0%{opacity:0;transform:scale(.6)}10%{opacity:1;transform:scale(1.05)}16%,88%{opacity:1;transform:none}100%{opacity:0;transform:scale(.95)}}
+@media (prefers-reduced-motion:reduce){.given-box{animation:none}}

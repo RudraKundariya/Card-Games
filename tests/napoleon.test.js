@@ -46,14 +46,15 @@ test('phase 1: ask rules, success keeps the turn, failure moves it', () => {
   assert.strictEqual(room.lastAsk.got, false);
 });
 
-test('phase 1: asked player with only full sets, asker chooses again', () => {
+test('phase 1: a player with only full sets cannot be asked', () => {
   const a = ['2S', '3S'], b = set(9);
   const c = ['2H', '2D', '2C', '3H'];
   const room = rig([a, b, c, rest([...a, ...b, ...c])]);
-  room.ask(0, 1, 2, 'H');
+  assert.throws(() => room.ask(0, 1, 2, 'H'), /only full sets/);
+  assert.strictEqual(room.lastAsk, null);
   assert.strictEqual(room.turn, 0);
-  assert.strictEqual(room.viewFor(0).players[1].cards, 4);
-  assert.strictEqual(room.firstSetBy, 1);
+  assert.strictEqual(room.viewFor(0).players[1].askable, false);
+  assert.strictEqual(room.viewFor(0).players[2].askable, true);
 });
 
 test('completing a set is not announced', () => {
@@ -127,7 +128,7 @@ test('random full games with 4 to 10 players always finish with one winner', () 
       assert.ok(++moves < 200000, 'game is stuck');
       const s = room.turn, h = room.hands[s];
       assert.ok(room.canAsk(s), 'the turn is with a player who can ask');
-      const to = pick([...Array(n).keys()].filter((i) => i !== s && !room.isOut(i)));
+      const to = pick([...Array(n).keys()].filter((i) => i !== s && !room.isOut(i) && room.canAsk(i)));
       if (room.phase === 'collect') {
         const r = E.rankOf(pick(h.filter((c) => h.filter((x) => E.rankOf(x) === E.rankOf(c)).length < 4)));
         room.ask(s, to, r, pick(E.SUITS.filter((u) => !h.includes(r + u))));

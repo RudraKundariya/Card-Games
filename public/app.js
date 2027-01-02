@@ -310,7 +310,7 @@ const RULES = {
   ],
   'Napoleon': [
     ['Players and cards', ['4 to 10 players, one 52-card deck.', 'All the cards are dealt. A random player starts.']],
-    ['Part 1: complete your sets', ['A set is one number in all four colours: Spade, Heart, Diamond and Club.', 'Ask any player for one card, for example the 2 of Diamonds. You can only ask for a number you already hold.', 'If the player has it, you get it and you ask again.', 'If not, it is that player\'s turn. If that player holds only full sets, you choose another player.', 'Nobody is told when you complete a set.', 'Part 1 ends when all 13 sets are complete.']],
+    ['Part 1: complete your sets', ['A set is one number in all four colours: Spade, Heart, Diamond and Club.', 'Ask any player for one card, for example the 2 of Diamonds. You can only ask for a number you already hold.', 'If the player has it, you get it and you ask again.', 'You cannot ask a player who has no single cards, only full sets.', 'If the player has it, the card is shown to everyone.', 'If not, it is that player\'s turn.', 'Nobody is told when you complete a set.', 'Part 1 ends when all 13 sets are complete.']],
     ['Part 2: collect all the sets', ['The player who completed a set first starts.', 'Ask any player for all four cards of a number, for example all the Queens.', 'While it is your turn you cannot see your own sets. At other times you can.', 'If the player has it, you get the set and ask again.', 'If not, it is that player\'s turn. Asking for a number you already hold also counts as wrong.', 'Nobody can see how many cards or sets another player has.']],
     ['Winning', ['A player with no cards left is out.', 'The player who collects all 13 sets wins.']]
   ]
@@ -752,14 +752,28 @@ function showAsk() {
   ui.banner.replaceChildren(box);
   clearTimeout(ui.askTimer);
   ui.askTimer = setTimeout(() => box.remove(), 6000);
+  if (a.got) showGiven(a, name);
   ui.readyAt = Date.now() + S.waitMs;
   if (S.waitMs > 0) setTimeout(() => { if (screen === 'nap') drawNap(); }, S.waitMs + 50);
   if (a.from === S.me) { ui.sel.suit = null; if (a.part === 'sets') ui.sel.rank = null; }
 }
 
+// A card that changes hands is shown large to everyone, so nobody has to read the message.
+function showGiven(a, name) {
+  const codes = a.part === 'collect' ? [a.rank + a.suit] : SUIT_ORDER.map((s) => a.rank + s);
+  const pop = h('div', { class: 'given', 'aria-hidden': 'true' },
+    h('div', { class: 'given-box' },
+      h('div', { class: 'given-cards' + (codes.length > 1 ? ' four' : '') }, codes.map((c) => faceEl(c))),
+      h('b', { text: name(a.to) + ' \u2192 ' + name(a.from) })));
+  app.querySelectorAll('.given').forEach((e) => e.remove());
+  app.querySelector('.nap-screen').appendChild(pop);
+  setTimeout(() => pop.remove(), 3000);
+}
+
 function drawNap() {
   const myTurn = S.turn === S.me, collect = S.phase === 'collect', sel = ui.sel;
-  if (sel.to !== null && (!myTurn || S.players[sel.to].out)) sel.to = null;
+  const blocked = (p) => p.out || (collect && !p.askable);
+  if (sel.to !== null && (!myTurn || blocked(S.players[sel.to]))) sel.to = null;
   if (!myTurn) { sel.rank = null; sel.suit = null; }
   const mine = (r) => S.hand.filter((c) => rankOf(c) === r);
   if (collect && sel.rank !== null && (mine(sel.rank).length === 0 || mine(sel.rank).length === 4)) { sel.rank = null; sel.suit = null; }
@@ -768,8 +782,8 @@ function drawNap() {
   const n = S.players.length, seats = [];
   for (let k = 1; k < n; k++) {
     const i = (S.me + k) % n, p = S.players[i];
-    const sub = p.out ? t('Out') : !p.connected ? t('Offline') : p.cards === null ? '' : p.cards + ' ' + (p.cards === 1 ? t('card') : t('cards'));
-    seats.push(h('button', { type: 'button', class: 'nseat' + (S.turn === i ? ' turn' : '') + (sel.to === i ? ' sel' : '') + (p.out || !p.connected ? ' off' : ''), disabled: !myTurn || p.out, 'aria-pressed': sel.to === i ? 'true' : 'false', 'data-seat': String(i), onclick: () => { sel.to = i; drawNap(); } },
+    const sub = p.out ? t('Out') : !p.connected ? t('Offline') : myTurn && blocked(p) ? t('Full sets only') : p.cards === null ? '' : p.cards + ' ' + (p.cards === 1 ? t('card') : t('cards'));
+    seats.push(h('button', { type: 'button', class: 'nseat' + (S.turn === i ? ' turn' : '') + (sel.to === i ? ' sel' : '') + (p.out || !p.connected || (myTurn && blocked(p)) ? ' off' : ''), disabled: !myTurn || blocked(p), 'aria-pressed': sel.to === i ? 'true' : 'false', 'data-seat': String(i), onclick: () => { sel.to = i; drawNap(); } },
       avatar(p.avatar, 'sm'), h('span', { class: 'nm', text: p.name }), sub ? h('span', { class: 'st', text: sub }) : null));
   }
   ui.seats.replaceChildren(...seats);
