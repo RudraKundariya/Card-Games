@@ -171,6 +171,8 @@ let S = null;               // latest server view
 let screen = 'boot';        // boot | home | setup | lobby | table | results
 let ws = null, token = null, pendingMsg = null, retry = 0, wantLeave = false;
 let setupTab = 'create';
+let setupGame = 'kachuful';
+const GAME_NAME = { kachuful: 'Kachu Ful', napoleon: 'Napoleon' };
 const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* ignore */ } },
@@ -220,7 +222,7 @@ function send(o) {
 
 function routeFromState() {
   const p = S.phase;
-  const want = p === 'lobby' ? 'lobby' : p === 'gameEnd' ? 'results' : 'table';
+  const want = p === 'lobby' ? 'lobby' : p === 'gameEnd' ? 'results' : S.game === 'napoleon' ? 'nap' : 'table';
   if (screen !== want) go(want);
   else updateScreen();
 }
@@ -236,13 +238,15 @@ function go(s) {
   else if (s === 'setup') buildSetup();
   else if (s === 'lobby') buildLobby();
   else if (s === 'table') buildTable();
+  else if (s === 'nap') buildNap();
   else if (s === 'results') buildResults();
   else app.replaceChildren(h('div', { class: 'wrap', style: { textAlign: 'center', paddingTop: '30vh' }, text: t('Loading...') }));
-  if (S && (s === 'lobby' || s === 'table' || s === 'results')) updateScreen();
+  if (S && (s === 'lobby' || s === 'table' || s === 'nap' || s === 'results')) updateScreen();
 }
 function updateScreen() {
   if (screen === 'lobby') updateLobby();
   else if (screen === 'table') updateTable();
+  else if (screen === 'nap') updateNap();
   else if (screen === 'results') updateResults();
 }
 
@@ -303,6 +307,12 @@ const RULES = {
     ['Predict your hath', ['Look at your cards and say how many hath you will win.', 'The last player to predict cannot make the total of all predictions equal the number of cards in that round.', 'The host starts round 1. The start moves one seat each round.']],
     ['Playing a hath', ['You must play the suit that was led if you have it.', 'If you do not have it, you may play any card.', 'The highest trump wins. If no trump is played, the highest card of the led suit wins.', 'The winner of a hath leads the next one.']],
     ['Scoring', ['Win exactly your prediction: prediction x 11 + 10 points.', 'So 0 = 10, 1 = 21, 2 = 32, 3 = 43, and so on.', 'Win more or fewer: 0 points for that round.', 'Highest total after 16 rounds wins. Equal top totals are a tie.']]
+  ],
+  'Napoleon': [
+    ['Players and cards', ['4 to 10 players, one 52-card deck.', 'All the cards are dealt. A random player starts.']],
+    ['Part 1: complete your sets', ['A set is one number in all four colours: Spade, Heart, Diamond and Club.', 'Ask any player for one card, for example the 2 of Diamonds. You can only ask for a number you already hold.', 'If the player has it, you get it and you ask again.', 'If not, it is that player\'s turn. If that player holds only full sets, you choose another player.', 'Nobody is told when you complete a set.', 'Part 1 ends when all 13 sets are complete.']],
+    ['Part 2: collect all the sets', ['The player who completed a set first starts.', 'Ask any player for all four cards of a number, for example all the Queens.', 'While it is your turn you cannot see your own sets. At other times you can.', 'If the player has it, you get the set and ask again.', 'If not, it is that player\'s turn. Asking for a number you already hold also counts as wrong.', 'Nobody can see how many cards or sets another player has.']],
+    ['Winning', ['A player with no cards left is out.', 'The player who collects all 13 sets wins.']]
   ]
 };
 function showRules(game) {
@@ -325,6 +335,7 @@ function howTo(card, game) {
 }
 
 /* ================= HOME ================= */
+function startSetup(game) { setupGame = game; setupTab = 'create'; go('setup'); }
 function buildHome() {
   const fan = h('div', { class: 'fan', 'aria-hidden': 'true' }, h('div', { class: 'glow' }));
   [['10D', -26], ['11C', -13], ['14S', 0], ['13H', 13], ['12S', 26]].forEach((c, i) => {
@@ -332,9 +343,9 @@ function buildHome() {
     fan.appendChild(h('div', { class: 'fanc', style: { transform: 'rotate(' + c[1] + 'deg)', animationDelay: (i * 90) + 'ms' } }, h('div', { class: 'bob', style: { animationDelay: (i * 400) + 'ms' } }, card)));
   });
   const games = h('div', { class: 'games rv', style: { animationDelay: '300ms' } },
-    howTo(h('div', { class: 'game on' }, h('span', { class: 'num', text: '01' }), h('h3', { text: 'Kachu Ful' }), h('span', { class: 'muted', text: t('Predict your hath, then win exactly that many.') }), h('span', { class: 'tag', text: t('Play now') })), 'Kachu Ful'),
+    howTo(h('button', { type: 'button', class: 'game on', onclick: () => startSetup('kachuful') }, h('span', { class: 'num', text: '01' }), h('h3', { text: 'Kachu Ful' }), h('span', { class: 'muted', text: t('Predict your hath, then win exactly that many.') }), h('span', { class: 'tag', text: t('Play now') })), 'Kachu Ful'),
     howTo(h('div', { class: 'game soon' }, h('span', { class: 'num', text: '02' }), h('h3', { text: 'Kali ni Tidi' }), h('span', { class: 'muted', text: t('Coming soon') }), h('span', { class: 'tag', text: t('Soon') })), 'Kali ni Tidi'),
-    howTo(h('div', { class: 'game soon' }, h('span', { class: 'num', text: '03' }), h('h3', { text: 'Napoleon' }), h('span', { class: 'muted', text: t('Coming soon') }), h('span', { class: 'tag', text: t('Soon') })), 'Napoleon'));
+    howTo(h('button', { type: 'button', class: 'game on', onclick: () => startSetup('napoleon') }, h('span', { class: 'num', text: '03' }), h('h3', { text: 'Napoleon' }), h('span', { class: 'muted', text: t('Collect all 13 sets. Memory wins.') }), h('span', { class: 'tag', text: t('Play now') })), 'Napoleon'));
   app.replaceChildren(h('div', null, header(),
     h('main', { class: 'wrap' },
       h('div', { class: 'hero' },
@@ -363,9 +374,13 @@ function buildSetup() {
   const tabJoin = h('button', { type: 'button', text: t('Join room') });
   const codeField = h('div', { class: 'field' }, h('label', { for: 'room-code', text: t('Room code') }), codeIn);
   const goBtn = h('button', { class: 'btn gold', type: 'button', style: { width: '100%' } });
+  const gameTabs = h('div', { class: 'tabs' });
+  const gameField = h('div', { class: 'field' }, h('span', { class: 'label', text: t('Game') }), gameTabs);
   const refresh = () => {
     tabCreate.className = setupTab === 'create' ? 'on' : ''; tabJoin.className = setupTab === 'join' ? 'on' : '';
     codeField.style.display = setupTab === 'join' ? '' : 'none';
+    gameField.style.display = setupTab === 'create' ? '' : 'none';
+    gameTabs.replaceChildren(...Object.keys(GAME_NAME).map((g) => h('button', { type: 'button', class: setupGame === g ? 'on' : '', 'aria-pressed': setupGame === g ? 'true' : 'false', text: GAME_NAME[g], onclick: () => { setupGame = g; refresh(); } })));
     goBtn.textContent = setupTab === 'create' ? t('Create room') : t('Join room');
     errEl.textContent = '';
   };
@@ -375,7 +390,7 @@ function buildSetup() {
     const name = nameIn.value.trim();
     if (!name) { errEl.textContent = t('Please enter your name.'); nameIn.focus(); return; }
     myName = name; store.set('kf_name', name); store.set('kf_avatar', String(myAvatar));
-    if (setupTab === 'create') send({ type: 'create', name, avatar: myAvatar });
+    if (setupTab === 'create') send({ type: 'create', name, avatar: myAvatar, game: setupGame });
     else {
       const code = codeIn.value.trim().toUpperCase();
       if (code.length < 4) { errEl.textContent = t('Please enter the room code.'); codeIn.focus(); return; }
@@ -393,7 +408,7 @@ function buildSetup() {
         h('div', { class: 'tabs', role: 'tablist' }, tabCreate, tabJoin),
         h('div', { class: 'field' }, h('label', { for: 'your-name', text: t('Your name') }), nameIn),
         h('div', { class: 'field' }, h('span', { class: 'label', text: t('Avatar') }), avBox),
-        h('div', { class: 'field' }, h('span', { class: 'label', text: t('Game') }), h('div', { class: 'prow' }, avatar(0, 'sm'), h('span', { class: 'nm', style: { fontFamily: 'var(--hfont)', fontSize: '26px' }, text: 'Kachu Ful' }))),
+        gameField,
         codeField, errEl, goBtn))));
   refresh();
   ui.err = errEl;
@@ -418,9 +433,9 @@ function buildLobby() {
   app.replaceChildren(h('div', null, header(h('button', { class: 'btn ghost small', type: 'button', text: t('Leave'), onclick: () => send({ type: 'leave' }) })),
     h('main', { class: 'wrap' }, h('div', { class: 'lobby' },
       h('div', { class: 'stack' },
-        h('span', { class: 'chip rv', style: { alignSelf: 'flex-start' }, text: 'Kachu Ful' }),
+        h('span', { class: 'chip rv', style: { alignSelf: 'flex-start' }, text: GAME_NAME[S.game] }),
         h('h1', { class: 'rv' }, t('Waiting for'), ' ', h('em', { text: t('players') })),
-        h('p', { class: 'muted rv', style: { margin: 0, fontSize: '18px', lineHeight: '1.5' }, text: t('Share this code with your friends. The host can start once at least 3 players have joined.') }),
+        h('p', { class: 'muted rv', style: { margin: 0, fontSize: '18px', lineHeight: '1.5' }, text: t('Share this code with your friends. The host can start once at least') + ' ' + S.minPlayers + ' ' + t('players have joined.') }),
         h('div', { class: 'codecard rv' }, h('div', { class: 'k', text: t('Room code') }), ui.code,
           h('div', { class: 'qrbox' }, ui.qr, h('div', { class: 'muted', style: { fontSize: '14px' }, text: t('Scan with a phone camera to join instantly') }))),
         h('div', { class: 'share rv' }, copyBtn, linkBtn, wa)),
@@ -446,7 +461,7 @@ function updateLobby() {
   ui.code.textContent = S.code;
   const joinUrl = ui.link();
   if (ui.qrFor !== joinUrl) { ui.qrFor = joinUrl; drawQr(joinUrl); }
-  ui.wa.href = 'https://wa.me/?text=' + encodeURIComponent(t('Join my Kachu Ful game!') + ' ' + t('Room code') + ': ' + S.code + '\n' + ui.link());
+  ui.wa.href = 'https://wa.me/?text=' + encodeURIComponent(t('Join my') + ' ' + GAME_NAME[S.game] + ' ' + t('game!') + ' ' + t('Room code') + ': ' + S.code + '\n' + ui.link());
   const rows = S.players.map((p, i) => h('div', { class: 'prow' + (p.connected ? '' : ' off') }, avatar(p.avatar), h('span', { class: 'nm', text: p.name + (i === S.me ? ' (' + t('You') + ')' : '') }), h('span', { class: 'tg', text: i === S.host ? t('Host') : (p.connected ? t('Joined') : t('Offline')) })));
   for (let i = S.players.length; i < Math.max(4, S.players.length + 1) && i < S.maxPlayers; i++) rows.push(h('div', { class: 'prow empty' }, h('span', { class: 'ph' }), h('span', { text: t('Waiting for a player...') })));
   ui.list.replaceChildren(...rows);
@@ -454,7 +469,7 @@ function updateLobby() {
   const isHost = S.me === S.host;
   ui.start.style.display = isHost ? '' : 'none';
   ui.start.disabled = S.players.length < S.minPlayers;
-  ui.note.textContent = isHost ? (S.players.length < S.minPlayers ? t('You need at least 3 players to start.') : t('Everyone here? Press Start game.')) : t('Only the host can start the game.');
+  ui.note.textContent = isHost ? (S.players.length < S.minPlayers ? t('You need at least') + ' ' + S.minPlayers + ' ' + t('players to start.') : t('Everyone here? Press Start game.')) : t('Only the host can start the game.');
   ui.chat.update(S.chat, S.me, S.players);
 }
 
@@ -681,12 +696,134 @@ function drawScores() {
   }));
 }
 
+/* ================= NAPOLEON ================= */
+const NUMBERS = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14];
+const SUIT_ORDER = ['S', 'H', 'D', 'C'];
+const rankWord = (r) => RANK_LABEL[r] || String(r);
+const plural = (r) => ({ 11: 'Jacks', 12: 'Queens', 13: 'Kings', 14: 'Aces' }[r] || r + 's');
+
+function buildNap() {
+  ui.chat = makeChat();
+  ui.sel = { to: null, rank: null, suit: null };
+  ui.seenAsk = null; ui.askTimer = null; ui.readyAt = 0; ui.prevHand = null; ui.unread = 0; ui.sideOpen = false;
+  ui.title = h('div', { class: 'ttl' });
+  ui.badge = h('span', { class: 'badge', hidden: true });
+  const help = h('button', { class: 'iconbtn', type: 'button', 'aria-label': t('How to play'), text: '?', onclick: () => showRules('Napoleon') });
+  const chatBtn = h('button', { class: 'iconbtn only-small', type: 'button', 'aria-label': t('Chat'), onclick: () => openSide('chat') }, strokeIcon(ICON_CHAT), ui.badge);
+  const leave = h('button', { class: 'iconbtn', type: 'button', 'aria-label': t('Leave table'), onclick: () => { if (confirm(t('Leave the table? You can come back with the same room code and your name.'))) send({ type: 'leave' }); } }, strokeIcon(ICON_BACK), h('span', { class: 'txt', text: t('Leave') }));
+  ui.seats = h('div', { class: 'nplayers' });
+  ui.banner = h('div', { class: 'nbanner', role: 'status', 'aria-live': 'polite' });
+  ui.status = h('div', { class: 'nstatus' });
+  ui.hand = h('div', { class: 'nhand' });
+  ui.bar = h('div', { class: 'nbar' });
+  ui.side = h('aside', { class: 'side', 'aria-label': t('Chat') },
+    h('div', { class: 'panel-g box chatbox' }, h('button', { class: 'iconbtn drawer-close', type: 'button', text: t('Close'), onclick: closeSide }), ui.chat.el));
+  ui.backdrop = h('div', { class: 'backdrop', onclick: closeSide });
+  app.replaceChildren(h('div', { class: 'game-screen nap-screen' },
+    h('div', { class: 'gbar' }, leave, ui.title, help, chatBtn),
+    h('div', { class: 'gmain' },
+      h('div', { class: 'nstage' }, h('div', { class: 'nfelt' }, ui.seats, ui.banner, ui.status), ui.hand, ui.bar),
+      ui.side),
+    ui.backdrop));
+}
+
+function updateNap() {
+  const me = S.players[S.me];
+  ui.title.replaceChildren('Napoleon', h('br'), h('small', { text: S.phase === 'collect' ? t('Part 1: complete sets') : t('Part 2: collect all sets') }));
+  showAsk();
+  drawNap();
+  const fresh = ui.chat.update(S.chat, S.me, S.players);
+  if (fresh > 0 && ui.sideOpen !== 'chat') {
+    const n = S.chat.slice(-fresh).filter((m) => !m.system && m.name !== me.name).length;
+    if (n > 0) { ui.unread += n; ui.badge.textContent = String(ui.unread); ui.badge.hidden = false; }
+  }
+}
+
+// The latest ask stays on screen for a few seconds, then disappears.
+function showAsk() {
+  const a = S.lastAsk;
+  if (!a || a.id === ui.seenAsk) return;
+  ui.seenAsk = a.id;
+  const name = (i) => (i === S.me ? t('You') : S.players[i].name);
+  const what = a.part === 'collect' ? rankWord(a.rank) + ' ' + t('of') + ' ' + SUIT_NAME[a.suit] : t('all the') + ' ' + plural(a.rank);
+  const box = h('div', { class: 'askbox ' + (a.got ? 'yes' : 'no') },
+    h('span', { class: 'q' }, h('b', { text: name(a.from) }), ' ' + t('asked') + ' ', h('b', { text: name(a.to) }), ' ' + t('for') + ' ', h('b', { text: what }), a.suit ? svg(SUIT[a.suit], isRed(a.suit) ? 'r' : 'k') : null),
+    h('span', { class: 'ans', text: a.got ? t('Yes! Given') : t('No') }));
+  ui.banner.replaceChildren(box);
+  clearTimeout(ui.askTimer);
+  ui.askTimer = setTimeout(() => box.remove(), 6000);
+  ui.readyAt = Date.now() + S.waitMs;
+  if (S.waitMs > 0) setTimeout(() => { if (screen === 'nap') drawNap(); }, S.waitMs + 50);
+  if (a.from === S.me) { ui.sel.suit = null; if (a.part === 'sets') ui.sel.rank = null; }
+}
+
+function drawNap() {
+  const myTurn = S.turn === S.me, collect = S.phase === 'collect', sel = ui.sel;
+  if (sel.to !== null && (!myTurn || S.players[sel.to].out)) sel.to = null;
+  if (!myTurn) { sel.rank = null; sel.suit = null; }
+  const mine = (r) => S.hand.filter((c) => rankOf(c) === r);
+  if (collect && sel.rank !== null && (mine(sel.rank).length === 0 || mine(sel.rank).length === 4)) { sel.rank = null; sel.suit = null; }
+
+  // other players, in seat order after me
+  const n = S.players.length, seats = [];
+  for (let k = 1; k < n; k++) {
+    const i = (S.me + k) % n, p = S.players[i];
+    const sub = p.out ? t('Out') : !p.connected ? t('Offline') : p.cards === null ? '' : p.cards + ' ' + (p.cards === 1 ? t('card') : t('cards'));
+    seats.push(h('button', { type: 'button', class: 'nseat' + (S.turn === i ? ' turn' : '') + (sel.to === i ? ' sel' : '') + (p.out || !p.connected ? ' off' : ''), disabled: !myTurn || p.out, 'aria-pressed': sel.to === i ? 'true' : 'false', 'data-seat': String(i), onclick: () => { sel.to = i; drawNap(); } },
+      avatar(p.avatar, 'sm'), h('span', { class: 'nm', text: p.name }), sub ? h('span', { class: 'st', text: sub }) : null));
+  }
+  ui.seats.replaceChildren(...seats);
+
+  const meOut = S.players[S.me].out;
+  ui.status.replaceChildren(h('span', { class: 'pill' + (myTurn ? ' mine' : ''), text: myTurn ? t('Your turn: ask a player') : meOut ? t('You are out. You can keep watching.') : t('Waiting for') + ' ' + S.players[S.turn].name }));
+
+  // my cards, grouped by number
+  const added = ui.prevHand ? S.hand.filter((c) => !ui.prevHand.includes(c)) : [];
+  if (!S.handHidden) ui.prevHand = S.hand.slice();
+  if (S.handHidden) ui.hand.replaceChildren(h('div', { class: 'nhidden' }, h('b', { text: t('Your sets are hidden') }), h('span', { text: t('It is your turn. Remember which numbers you have!') })));
+  else if (!S.hand.length) ui.hand.replaceChildren(h('div', { class: 'nhidden' }, h('b', { text: t('You have no cards') })));
+  else ui.hand.replaceChildren(...NUMBERS.filter((r) => mine(r).length).map((r) => {
+    const cards = mine(r), full = cards.length === 4, pickable = collect && myTurn && !full;
+    return h('button', { type: 'button', class: 'group' + (full ? ' full' : '') + (sel.rank === r ? ' sel' : ''), disabled: !pickable, 'data-rank': String(r), 'aria-label': plural(r) + ': ' + cards.map(cardLabel).join(', '), onclick: () => { sel.rank = r; sel.suit = null; drawNap(); } },
+      h('span', { class: 'fanrow' }, cards.map((c) => faceEl(c, added.includes(c) ? 'pop' : ''))),
+      full ? h('span', { class: 'fulltag', text: t('Full set') }) : null);
+  }));
+
+  // ask controls
+  if (!myTurn) { ui.bar.replaceChildren(); return; }
+  const parts = [];
+  if (collect && sel.rank !== null) {
+    const missing = SUIT_ORDER.filter((s) => !S.hand.includes(sel.rank + s));
+    if (missing.length === 1) sel.suit = missing[0];
+    parts.push(h('div', { class: 'chips' }, missing.map((s) => h('button', { type: 'button', class: 'suitchip ' + (isRed(s) ? 'red' : 'blk') + (sel.suit === s ? ' sel' : ''), 'aria-pressed': sel.suit === s ? 'true' : 'false', 'data-suit': s, onclick: () => { sel.suit = s; drawNap(); } }, svg(SUIT[s]), h('span', { text: rankWord(sel.rank) + ' ' + SUIT_NAME[s] })))));
+  }
+  if (!collect) parts.push(h('div', { class: 'ranks' }, NUMBERS.map((r) => h('button', { type: 'button', class: 'rankchip' + (sel.rank === r ? ' sel' : ''), 'aria-pressed': sel.rank === r ? 'true' : 'false', 'data-rank': String(r), text: rankWord(r), onclick: () => { sel.rank = r; drawNap(); } }))));
+  const waiting = Date.now() < ui.readyAt;
+  const hint = sel.to === null ? t('Tap a player') : sel.rank === null ? (collect ? t('Tap a number in your cards') : t('Choose a number')) : collect && !sel.suit ? t('Choose a colour') : null;
+  const label = hint || t('Ask') + ' ' + S.players[sel.to].name + ' ' + t('for') + ' ' + (collect ? rankWord(sel.rank) + ' ' + t('of') + ' ' + SUIT_NAME[sel.suit] : t('all the') + ' ' + plural(sel.rank));
+  parts.push(h('button', { class: 'btn gold askbtn', type: 'button', text: waiting && !hint ? t('Wait a moment...') : label, disabled: !!hint || waiting, onclick: (e) => { e.currentTarget.disabled = true; send({ type: 'ask', to: sel.to, rank: sel.rank, suit: collect ? sel.suit : null }); } }));
+  ui.bar.replaceChildren(...parts);
+}
+
+function napResults() {
+  const w = S.winners[0];
+  ui.body.replaceChildren(h('div', { class: 'panel-g win rv' },
+    h('span', { class: 'chip', text: t('Game over') }),
+    h('h1', null, h('em', { text: S.players[w].name + ' ' + t('wins') + '!' })),
+    h('p', { class: 'muted', style: { fontSize: '18px' }, text: t('All 13 sets collected.') }),
+    w === S.me ? h('p', { style: { color: 'var(--gold2)', fontSize: '18px' }, text: t('Congratulations!') }) : null,
+    h('div', { class: 'cta-row', style: { justifyContent: 'center' } },
+      S.me === S.host ? h('button', { class: 'btn gold', type: 'button', text: t('Play again (back to lobby)'), onclick: () => send({ type: 'lobby' }) }) : h('span', { class: 'muted', text: t('Waiting for the host to start another game.') }),
+      h('button', { class: 'btn ghost', type: 'button', text: t('Leave'), onclick: () => send({ type: 'leave' }) }))));
+}
+
 /* ================= RESULTS ================= */
 function buildResults() {
   ui.body = h('div', null);
   app.replaceChildren(h('div', null, header(), h('main', { class: 'wrap' }, ui.body)));
 }
 function updateResults() {
+  if (S.game === 'napoleon') { napResults(); return; }
   const order = S.players.map((p, i) => i).sort((a, b) => S.players[b].total - S.players[a].total || a - b);
   const winners = S.winners.map((i) => S.players[i].name);
   const iWon = S.winners.includes(S.me);

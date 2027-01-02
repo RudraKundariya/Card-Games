@@ -63,7 +63,7 @@ wss.on('connection', (ws) => {
       player.connected = false;
       player.send = null;
       player.ws = null;
-      room.maybeAdvance();
+      if (room.maybeAdvance) room.maybeAdvance();
       broadcast(room);
     }
     ctx = null;
@@ -77,7 +77,7 @@ wss.on('connection', (ws) => {
       switch (m.type) {
         case 'create': {
           detach();
-          const { room, player } = manager.create(m.name, m.avatar);
+          const { room, player } = manager.create(m.name, m.avatar, m.game);
           attach(room, player);
           break;
         }
@@ -100,6 +100,8 @@ wss.on('connection', (ws) => {
           const seat = room.seatOfToken(ctx.player.token);
           if (seat < 0) { err('You are not in this room.'); break; }
           if (m.type === 'start') room.start(seat);
+          else if (m.type === 'ask' && room.game === 'napoleon') room.ask(seat, m.to, m.rank, m.suit);
+          else if ((m.type === 'bid' || m.type === 'play' || m.type === 'ack') && room.game !== 'kachuful') break;
           else if (m.type === 'bid') room.bid(seat, m.value);
           else if (m.type === 'play') {
             room.play(seat, m.card);
@@ -123,7 +125,7 @@ wss.on('connection', (ws) => {
               const s = was.room.seatOfToken(was.player.token);
               if (s >= 0) was.room.removePlayer(s);
             } else {
-              was.room.maybeAdvance();
+              if (was.room.maybeAdvance) was.room.maybeAdvance();
             }
             broadcast(was.room);
             send({ type: 'left' });
